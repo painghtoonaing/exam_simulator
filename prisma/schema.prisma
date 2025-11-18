@@ -1,0 +1,116 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  type        QuestionType @default(SINGLE_CHOICE)
+  options     Option[]
+  explanations String?
+  difficulty  Difficulty @default(MEDIUM)
+  category    String?
+  tags        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  examQuestions ExamQuestion[]
+}
+
+model Option {
+  id         String @id @default(cuid())
+  text       String
+  isCorrect  Boolean @default(false)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  
+  // Relations
+  examAnswers ExamAnswer[]
+}
+
+model Exam {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  timeLimit   Int? // in minutes
+  passingScore Int @default(70)
+  isPublished Boolean @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  examQuestions ExamQuestion[]
+  examAttempts  ExamAttempt[]
+}
+
+model ExamQuestion {
+  id         String @id @default(cuid())
+  examId     String
+  questionId String
+  order      Int
+  exam       Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  
+  // Relations
+  examAnswers ExamAnswer[]
+  
+  @@unique([examId, questionId])
+}
+
+model ExamAttempt {
+  id          String   @id @default(cuid())
+  examId      String
+  score       Int
+  totalQuestions Int
+  correctAnswers Int
+  timeSpent   Int // in seconds
+  completed   Boolean @default(false)
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  exam        Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  
+  // Relations
+  answers     ExamAnswer[]
+}
+
+model ExamAnswer {
+  id              String @id @default(cuid())
+  examAttemptId   String
+  examQuestionId  String
+  optionId        String
+  examAttempt     ExamAttempt @relation(fields: [examAttemptId], references: [id], onDelete: Cascade)
+  examQuestion    ExamQuestion @relation(fields: [examQuestionId], references: [id], onDelete: Cascade)
+  option          Option @relation(fields: [optionId], references: [id])
+}
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
